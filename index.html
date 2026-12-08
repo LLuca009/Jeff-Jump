@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Caricamento...</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        html, body {
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background-color: #000;
+            color: #fff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+
+        #esca {
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            width: 100%;
+            height: 100%;
+            text-align: center;
+            cursor: pointer;
+            padding: 24px;
+        }
+        #esca h1 {
+            font-size: 1.4rem;
+            margin-bottom: 12px;
+            color: #ccc;
+        }
+        #esca button {
+            padding: 14px 32px;
+            font-size: 1.1rem;
+            background-color: #1a1a1a;
+            color: #fff;
+            border: 1px solid #444;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        #jumpscare {
+            display: none;
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            height: 100dvh;
+            background-color: #000;
+            z-index: 99999;
+        }
+        #jumpscare img {
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center 25%;
+            animation: tremore 0.08s infinite, flash 0.12s infinite;
+        }
+        #testo-horror {
+            position: absolute;
+            bottom: 8%;
+            left: 0;
+            width: 100%;
+            text-align: center;
+            font-size: 9vw;
+            font-weight: bold;
+            color: red;
+            text-shadow: 0 0 15px #000, 0 0 8px #ff0000;
+            letter-spacing: 3px;
+            z-index: 100000;
+            animation: tremore 0.05s infinite;
+        }
+
+        @keyframes tremore {
+            0% { transform: translate(3px, 2px) rotate(0deg) scale(1.08); }
+            25% { transform: translate(-4px, -3px) rotate(-1.5deg) scale(1.12); }
+            50% { transform: translate(-2px, 4px) rotate(1.5deg) scale(1.08); }
+            75% { transform: translate(4px, 2px) rotate(0deg) scale(1.12); }
+            100% { transform: translate(2px, -3px) rotate(-1.5deg) scale(1.08); }
+        }
+
+        @keyframes flash {
+            0%, 100% { filter: contrast(160%) brightness(100%); }
+            50% { filter: invert(100%) contrast(200%); }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="esca" onclick="attivaJumpscare()">
+        <h1>Verifica di sicurezza</h1>
+        <p style="margin-bottom: 24px; color: #888;">Tocca il pulsante per continuare.</p>
+        <button>Continua</button>
+    </div>
+
+    <div id="jumpscare">
+        <img id="foto-jeff" src="jeff.jpg" alt="Go to sleep">
+        <div id="testo-horror">GO TO SLEEP</div>
+    </div>
+
+    <!-- Aggiunto l'attributo "loop" per ripetere urlo.mp3 all'infinito -->
+    <audio id="audio-urlo" src="urlo.mp3" preload="auto" loop></audio>
+
+    <script>
+        function attivaJumpscare() {
+            document.getElementById('esca').style.display = 'none';
+            const js = document.getElementById('jumpscare');
+            js.style.display = 'block';
+
+            const docEl = document.documentElement;
+            if (docEl.requestFullscreen) {
+                docEl.requestFullscreen().catch(() => {});
+            } else if (docEl.webkitRequestFullscreen) {
+                docEl.webkitRequestFullscreen();
+            }
+
+            // Vibrazione ripetuta su Android
+            if (navigator.vibrate) {
+                setInterval(() => {
+                    navigator.vibrate([400, 150, 400]);
+                }, 1000);
+            }
+
+            // Riproduce urlo.mp3 in loop oppure avvia l'urlo sintetico ripetuto
+            const audioFile = document.getElementById('audio-urlo');
+            audioFile.volume = 1.0;
+            audioFile.play().catch(() => {
+                generaUrloSinteticoInfinito();
+            });
+        }
+
+        function generaUrloSinteticoInfinito() {
+            const AudioContext = window.AudioContext || window.webkitAudioContext;
+            const ctx = new AudioContext();
+
+            // Rumore bianco in loop continuo
+            const bufferSize = ctx.sampleRate * 2;
+            const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+            const output = noiseBuffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                output[i] = Math.random() * 2 - 1;
+            }
+            const whiteNoise = ctx.createBufferSource();
+            whiteNoise.buffer = noiseBuffer;
+            whiteNoise.loop = true;
+
+            // Filtro formante vocale
+            const formant = ctx.createBiquadFilter();
+            formant.type = 'bandpass';
+            formant.Q.value = 6;
+            formant.frequency.value = 1350;
+
+            // Oscillatore vocale continuo senza stop()
+            const voce = ctx.createOscillator();
+            voce.type = 'sawtooth';
+            voce.frequency.value = 1050;
+
+            // Modulazione continua per rendere l'urlo instabile e infinito
+            const lfo = ctx.createOscillator();
+            const lfoGain = ctx.createGain();
+            lfo.frequency.value = 2.5; // Ondulazione dell'urlo
+            lfoGain.gain.value = 350;
+            lfo.connect(lfoGain);
+            lfoGain.connect(voce.frequency);
+            lfoGain.connect(formant.frequency);
+
+            const vibrato = ctx.createOscillator();
+            const vibratoGain = ctx.createGain();
+            vibrato.frequency.value = 32;
+            vibratoGain.gain.value = 85;
+            vibrato.connect(vibratoGain);
+            vibratoGain.connect(voce.frequency);
+
+            // Distorsione
+            const distortion = ctx.createWaveShaper();
+            const curve = new Float32Array(44100);
+            for (let i = 0; i < 44100; i++) {
+                const x = (i * 2) / 44100 - 1;
+                curve[i] = Math.tanh(x * 8);
+            }
+            distortion.curve = curve;
+
+            const masterGain = ctx.createGain();
+            masterGain.gain.value = 1.0;
+
+            whiteNoise.connect(formant);
+            voce.connect(formant);
+            formant.connect(distortion);
+            distortion.connect(masterGain);
+            masterGain.connect(ctx.destination);
+
+            whiteNoise.start();
+            voce.start();
+            lfo.start();
+            vibrato.start();
+        }
+    </script>
+</body>
+</html>
